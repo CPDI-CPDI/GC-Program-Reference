@@ -1,0 +1,31 @@
+[project]
+name = "gc-program-reference"
+version = "0.1.0"
+description = "Cross-year concordance dataset for Government of Canada program codes"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.31",
+    "pandas>=2.0",
+    "jsonschema>=4.20",
+    "rapidfuzz>=3.5",   # title-similarity matching for concordance candidates
+    "openpyxl>=3.1",    # reading InfoBase's dd-dd-iii.xlsx
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov",
+    "ruff",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100

@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "program_concordance",
+  "description": "One row per proposed or confirmed cross-year program relationship. See docs/data-dictionary.md.",
+  "type": "object",
+  "required": [
+    "from_fy",
+    "from_department_id",
+    "from_code",
+    "to_fy",
+    "to_department_id",
+    "to_code",
+    "relationship_type",
+    "confidence",
+    "needs_review",
+    "derivation_method"
+  ],
+  "properties": {
+    "from_fy": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}$" },
+    "from_department_id": { "type": "string" },
+    "from_code": { "type": "string", "pattern": "^[A-Z]{3}[0-9]{2}$" },
+    "to_fy": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}$" },
+    "to_department_id": { "type": "string" },
+    "to_code": { "type": "string", "pattern": "^[A-Z]{3}[0-9]{2}$" },
+    "relationship_type": {
+      "type": "string",
+      "enum": ["continued", "renamed", "split_into", "merged_from", "discontinued", "new"]
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "needs_review": { "type": "boolean" },
+    "review_reason": { "type": ["string", "null"] },
+    "derivation_method": {
+      "type": "string",
+      "enum": ["exact_code_match", "fuzzy_title_match", "manual_override"]
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,16 @@
+# Raw pulls -- regenerate via `python -m gc_program_reference.ingest.pull`,
+# don't commit large upstream CSVs to keep the repo lean. If you want raw
+# snapshots preserved for audit purposes instead, remove this line and
+# reconsider using Git LFS for the larger files.
+resources/**
+!resources/.gitkeep
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+.venv/
+venv/

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: pytest --cov=gc_program_reference tests/
+      # Validation against data/ only runs if data/ has been populated by a
+      # prior pipeline run -- see refresh-data.yml. On a fresh clone with only
+      # the manual_overrides.csv stub present, this step is skipped.
+      - name: Validate derived data (if present)
+        run: |
+          if [ -f data/program_reference.csv ]; then
+            python -m gc_program_reference.validate.checks
+          else
+            echo "data/program_reference.csv not present yet, skipping validation"
+          fi

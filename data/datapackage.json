@@ -1,0 +1,39 @@
+{
+  "name": "gc-program-reference",
+  "title": "GC Program Code Reference and Concordance",
+  "description": "Cross-year concordance of Government of Canada program codes, derived from GC InfoBase, the Government-wide Chart of Accounts, GCOrgName, and the GC Service Inventory. See docs/background.md and docs/methodology.md in the source repository.",
+  "licenses": [
+    {
+      "name": "OGL-Canada-2.0",
+      "title": "Open Government Licence - Canada",
+      "path": "https://open.canada.ca/en/open-government-licence-canada"
+    }
+  ],
+  "sources": [
+    { "title": "GC InfoBase", "path": "https://www.tbs-sct.canada.ca/ems-sgd/edb-bdd/index-eng.html" },
+    { "title": "Government-wide Chart of Accounts, PSPC", "path": "https://www.tpsgc-pwgsc.gc.ca/recgen/pceaf-gwcoa/index-eng.html" },
+    { "title": "GCOrgName", "path": "https://github.com/CPDI-CPDI/GCOrgName" },
+    { "title": "GC Service Inventory", "path": "https://open.canada.ca/data/en/dataset/3ac0d080-6149-499a-8b06-7ce5f00ec56c" }
+  ],
+  "resources": [
+    {
+      "name": "program_reference",
+      "path": "program_reference.csv",
+      "schema": "../src/gc_program_reference/schema/program_reference.schema.json",
+      "primaryKey": ["fiscal_year", "department_id", "program_code"]
+    },
+    {
+      "name": "program_concordance",
+      "path": "program_concordance.csv",
+      "schema": "../src/gc_program_reference/schema/program_concordance.schema.json"
+    },
+    {
+      "name": "program_org_link",
+      "path": "program_org_link.csv"
+    },
+    {
+      "name": "manual_overrides",
+      "path": "manual_overrides.csv"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+name: Refresh data
+
+# PSPC republishes the Chart of Accounts PROG codes annually (new fiscal
+# year), and InfoBase updates through the year. Run monthly rather than on
+# a fixed date, since publish timing varies year to year -- a no-op run
+# just skips (see ingest/pull.py's overwrite=False default).
+on:
+  schedule:
+    - cron: "0 13 1 * *"  # 1st of each month, 13:00 UTC
+  workflow_dispatch: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+
+      - run: python -m gc_program_reference.ingest.pull
+      - run: python -m gc_program_reference.transform.normalize
+      - run: python -m gc_program_reference.transform.concordance
+      - run: python -m gc_program_reference.validate.checks
+
+      # TODO once transform stages are implemented: parse
+      # data/program_concordance.csv for needs_review=True rows added this
+      # run and open/update a single tracking issue listing them, rather
+      # than emailing a diff nobody reads. Keep this as one issue, updated
+      # in place, not one issue per row.
+
+      - name: Open PR with updated data
+        uses: peter-evans/create-pull-request@v6
+        with:
+          commit-message: "chore: scheduled data refresh"
+          title: "Scheduled data refresh"
+          body: |
+            Automated refresh of resources/ and data/. Review any new
+            needs_review=True rows in data/program_concordance.csv before
+            merging -- see docs/methodology.md for the review process.
+          branch: automated/data-refresh

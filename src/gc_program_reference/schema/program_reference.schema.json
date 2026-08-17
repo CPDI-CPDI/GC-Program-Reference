@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "program_reference",
+  "description": "One row per program, per department, per fiscal year. See docs/data-dictionary.md.",
+  "type": "object",
+  "required": [
+    "fiscal_year",
+    "department_id",
+    "program_code",
+    "is_core_responsibility",
+    "program_title_en",
+    "source_dataset",
+    "source_url",
+    "retrieved_date"
+  ],
+  "properties": {
+    "fiscal_year": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}$" },
+    "department_id": { "type": "string", "minLength": 1 },
+    "department_name_en": { "type": "string" },
+    "program_code": { "type": "string", "pattern": "^[A-Z]{3}[0-9]{2}$" },
+    "is_core_responsibility": { "type": "boolean" },
+    "core_responsibility_code": { "type": "string", "pattern": "^[A-Z]{3}00$" },
+    "program_title_en": { "type": "string", "minLength": 1 },
+    "expenditures": { "type": ["number", "null"] },
+    "fte": { "type": ["number", "null"] },
+    "source_dataset": { "type": "string" },
+    "source_url": { "type": "string", "format": "uri" },
+    "retrieved_date": { "type": "string", "format": "date" }
+  },
+  "additionalProperties": false
+}

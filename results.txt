@@ -1,0 +1,60 @@
+Unique organization_id values in rbpo: 90
+Unique org_id values in ifoi:          332
+IDs present in both:                   88
+IDs only in rbpo:                      2
+IDs only in ifoi:                      244
+
+Same ID, name doesn't obviously match (36 rows):
+ id                                                                       name_rbpo                                                    name_ifoi
+  1                                         Department of Agriculture and Agri-Food                             Agriculture and Agri-Food Canada
+ 63                                        Canadian Environmental Assessment Agency                           Impact Assessment Agency of Canada
+ 98                 Canadian Transportation Accident Investigation and Safety Board                        Transportation Safety Board of Canada
+117                                                  Correctional Service of Canada                                  Correctional Service Canada
+123                                       Department of Citizenship and Immigration                 Immigration, Refugees and Citizenship Canada
+125                                              Department of Fisheries and Oceans                                  Fisheries and Oceans Canada
+126                            Department of Foreign Affairs, Trade and Development                                        Global Affairs Canada
+127                                                            Department of Health                                                Health Canada
+128                                 Department of Employment and Social Development                     Employment and Social Development Canada
+129                           Department of Indian Affairs and Northern Development       Crown-Indigenous Relations and Northern Affairs Canada
+130                                                          Department of Industry          Innovation, Science and Economic Development Canada
+134                                                 Department of Natural Resources                                     Natural Resources Canada
+135                          Department of Public Safety and Emergency Preparedness                                         Public Safety Canada
+136                              Department of Public Works and Government Services                       Public Services and Procurement Canada
+137                                                   Department of the Environment                        Environment and Climate Change Canada
+138                                                         Department of Transport                                             Transport Canada
+139                                                  Department of Veterans Affairs                                      Veterans Affairs Canada
+140                                  Department of Western Economic Diversification                         Prairies Economic Development Canada
+141                 Economic Development Agency of Canada for the Regions of Quebec               Canada Economic Development for Quebec Regions
+199                                                  Library and Archives of Canada                                  Library and Archives Canada
+221                                                           National Energy Board                                      Canada Energy Regulator
+228                                             National Research Council of Canada                             National Research Council Canada
+237                                              Office of Infrastructure of Canada               Housing, Infrastructure and Communities Canada
+244                Office of the Communications Security Establishment Commissioner                      Office of the Intelligence Commissioner
+246                                     Office of the Co-ordinator, Status of Women                             Women and Gender Equality Canada
+247                               Office of the Correctional Investigator of Canada                         The Correctional Investigator Canada
+248                                   Office of the Director of Public Prosecutions                         Public Prosecution Service of Canada
+297 Civilian Review and Complaints Commission for the Royal Canadian Mounted Police       Civilian Review and Complaints Commission for the RCMP
+302                                          Security Intelligence Review Committee National Security and Intelligence Review Agency Secretariat
+326                                                      Treasury Board Secretariat                         Treasury Board of Canada Secretariat
+552                                           Canadian High Arctic Research Station                                       Polar Knowledge Canada
+246                                        Department for Women and Gender Equality                             Women and Gender Equality Canada
+296                         Royal Canadian Mounted Police External Review Committee                               RCMP External Review Committee
+129                   Department of Crown-Indigenous Relations and Northern Affairs       Crown-Indigenous Relations and Northern Affairs Canada
+221                                                       Canadian Energy Regulator                                      Canada Energy Regulator
+558                       Canadian Accessibility Standards Development Organization                               Accessibility Standards Canada
+
+--- Known merged-entity check: OIC / OPC ---
+
+rbpo rows matching 'Information Commissioner':
+ id                                             name                 source
+255 Office of the Information Commissioner of Canada rbpo (organization_id)
+
+rbpo rows matching 'Privacy Commissioner':
+ id                                         name                 source
+349 Office of the Privacy Commissioner of Canada rbpo (organization_id)
+
+ifoi row for the merged office:
+ id                                                           name        source
+256 Offices of the Information and Privacy Commissioners of Canada ifoi (org_id)
+
+Full comparison written to infobase_org_id_comparison.csv
