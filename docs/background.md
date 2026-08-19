@@ -14,7 +14,15 @@
 - `ZZZ00` = a Core Responsibility (letters = dept-specific prefix, digits always `00`)
 - `ZZZ01`–`ZZZ99` = an individual program under that Core Responsibility
 
-**The code is only unique within a department.** `AAA01` in two different departments are unrelated programs. Any table using this code needs a composite key: `(fiscal_year, department_id, program_code)`.
+**Exception, confirmed 2026-08: Internal Services codes are not purely numeric.** Every department reports Internal Services under core responsibility `ISS00`, broken into ten standard categories (Acquisition Management, Communications, Financial Management, HR Management, Information Management, IT, Legal, Materiel Management, Management and Oversight, Real Property Management — per the COA file's own Notes field). Nine of these use digits `ISS01`–`ISS09`. The tenth (Acquisition Management Services) uses **`ISS0Z`** — PSPC ran out of two-digit numeric slots and used a letter for the tenth category. This is confirmed present, identically, across every department in every fiscal year pulled so far — a deliberate PSPC convention, not a data error. `program_code`'s schema pattern accounts for this (`^[A-Z]{3}[0-9A-Z]{2}$`, not purely numeric).
+
+**Separately, watch for `ISS10`/`ISS20`-style codes appearing in the `Prog-core-resp-code` column** (not `Prog-inv-code`) with no corresponding program breakdown — this is a different pattern from the standard `ISS00`+ten-categories structure above, seen so far for OIC/OPC's combined FAA Schedule I.1 entity (see `docs/pain-points.md` section 1).
+
+**Confirmed 2026-08: not every department's Internal Services CR is `ISS00`.** Environment and Climate Change Canada (`gc_orgID 2237`) uses `ISS10` as its own Internal Services core responsibility, with the same nine-digits-plus-one-letter category breakdown (`ISS11`–`ISS19`, presumably `ISS1Z`) offset by ten. This is **not** the same phenomenon as OIC/OPC's shared-entity ambiguity above — it's simply a different starting block for the identical convention, department-specific rather than indicating any dual-identity question. Confirmed this is genuinely just ECCC's own idiosyncratic numbering, not a second combined-entity case, by checking `gc_concordance.csv` directly (`gc_orgID 2237` = ECCC on its own, `rg=7`, distinct from OIC/OPC's `2281`/`2282`).
+
+**Also confirmed 2026-08: the Internal Services core-responsibility code doesn't always start at `ISS00`.** Environment and Climate Change Canada (`gc_orgID=2237`, `rg=7`) uses `ISS10` as its own Internal Services core responsibility, breaking down into `ISS11`–`ISS1Z` for the same ten categories every other department uses under `ISS00`/`ISS01`–`ISS0Z`. This is a different situation from the OIC/OPC case above — ECCC isn't a combined entity, it just uses a different base number for the identical convention. **Conclusion: `core_responsibility_code` should not be assumed to always end in `00`** — the schema no longer enforces this (see `program_reference.schema.json`); `is_core_responsibility` is the reliable field for identifying a CR-level row, not the code's suffix.
+
+The code is only unique within a department. `AAA01` in two different departments are unrelated programs. Any table using this code needs a composite key: `(fiscal_year, department_id, program_code)`.
 
 ## PAA → DRF transition (~FY2018–19)
 

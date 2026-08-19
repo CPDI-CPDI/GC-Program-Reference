@@ -18,6 +18,7 @@ One row per program, per department, per fiscal year.
 | `source_dataset` | string | Which upstream file this row was derived from |
 | `source_url` | string | Direct URL to the source file |
 | `retrieved_date` | date | When `resources/` was last pulled |
+| `multi_org_split` | boolean | True when the source COA row covered multiple `gc_orgID`s (e.g. an ISED-led-but-distinct agency sharing one `Dept-specific` field). `expenditures`/`fte` are null on these rows rather than split or duplicated — see `docs/methodology.md` |
 
 ## `data/program_concordance.csv`
 

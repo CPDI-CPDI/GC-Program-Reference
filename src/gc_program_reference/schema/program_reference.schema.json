@@ -17,15 +17,23 @@
     "fiscal_year": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}$" },
     "department_id": { "type": "string", "minLength": 1 },
     "department_name_en": { "type": "string" },
-    "program_code": { "type": "string", "pattern": "^[A-Z]{3}[0-9]{2}$" },
+    "program_code": { "type": "string", "pattern": "^[A-Z]{3}[0-9A-Z]{2}$" },
     "is_core_responsibility": { "type": "boolean" },
-    "core_responsibility_code": { "type": "string", "pattern": "^[A-Z]{3}00$" },
+    "core_responsibility_code": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Z]{3}[0-9A-Z]{2}$",
+      "description": "Null for CR-only/Internal-Services rows (see docs/methodology.md). Pattern matches program_code: Internal Services CR codes don't always end in '00' -- most departments use ISS00, but ECCC uses ISS10 (confirmed 2026-08). See docs/background.md."
+    },
     "program_title_en": { "type": "string", "minLength": 1 },
     "expenditures": { "type": ["number", "null"] },
     "fte": { "type": ["number", "null"] },
     "source_dataset": { "type": "string" },
     "source_url": { "type": "string", "format": "uri" },
-    "retrieved_date": { "type": "string", "format": "date" }
+    "retrieved_date": { "type": "string", "format": "date" },
+    "multi_org_split": {
+      "type": "boolean",
+      "description": "True when this row's source COA entry covered multiple gc_orgIDs (e.g. an ISED-led-but-distinct agency sharing one Dept-specific field) and expenditures/fte were nulled out rather than split or duplicated across the resulting rows. See docs/methodology.md."
+    }
   },
   "additionalProperties": false
 }

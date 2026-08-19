@@ -8,8 +8,10 @@ than silently ship a broken reference table.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import jsonschema
@@ -25,18 +27,48 @@ def _load_schema(name: str) -> dict:
 
 
 def check_schema(table_name: str) -> list[str]:
-    """Validate every row of data/{table_name}.csv against its JSON schema."""
+    """Validate every row of data/{table_name}.csv against its JSON schema.
+
+    Reads string-typed columns with dtype=str explicitly -- otherwise
+    pandas infers numeric-looking columns (like department_id) as int64,
+    and json-serializing an int64 produces a JSON number, which fails a
+    schema that (correctly) requires a string. This is a validator
+    artifact, not a real data problem, so it's fixed here rather than by
+    loosening the schema.
+    """
     errors = []
     csv_path = DATA_DIR / f"{table_name}.csv"
     if not csv_path.exists():
         return [f"{csv_path} does not exist"]
     schema = _load_schema(table_name)
-    df = pd.read_csv(csv_path)
+    string_cols = [
+        name
+        for name, prop in schema.get("properties", {}).items()
+        if prop.get("type") == "string"
+        or (isinstance(prop.get("type"), list) and "string" in prop["type"])
+    ]
+    df = pd.read_csv(csv_path, dtype={col: str for col in string_cols})
     records = json.loads(df.to_json(orient="records", date_format="iso"))
     validator = jsonschema.Draft7Validator(schema)
+
+    # Deduplicate by (json-path, message-with-value-stripped) so a
+    # systemic issue affecting hundreds of rows reports once with a count
+    # and one example row, not one line per row.
+    seen: dict[tuple, dict] = {}
     for i, record in enumerate(records):
         for err in validator.iter_errors(record):
-            errors.append(f"{table_name}.csv row {i}: {err.message}")
+            path = tuple(err.path)
+            key = (path, err.validator, err.validator_value)
+            if key not in seen:
+                seen[key] = {"path": path, "message": err.message, "row": i, "count": 0}
+            seen[key]["count"] += 1
+
+    for entry in seen.values():
+        field = ".".join(str(p) for p in entry["path"]) or "(row)"
+        errors.append(
+            f"{table_name}.csv field '{field}': {entry['message']} "
+            f"(first seen row {entry['row']}, {entry['count']} row(s) total)"
+        )
     return errors
 
 
@@ -79,24 +111,69 @@ def check_concordance_referential_integrity() -> list[str]:
     return errors
 
 
-def run_all() -> int:
+def run_all(report_path: Path | None = None) -> int:
+    """Run every check and print + optionally write a report file.
+
+    Note: program_concordance.csv doesn't exist yet if you haven't built
+    Phase 4 (cross-year concordance) -- those two checks will report
+    'missing' below. That's expected while the project is scoped to
+    program_reference.csv alignment only (see docs/pain-points.md); it's
+    not a real failure of the alignment table itself.
+    """
+    checks = [
+        ("schema: program_reference", lambda: check_schema("program_reference")),
+        ("schema: program_concordance", lambda: check_schema("program_concordance")),
+        (
+            "composite key uniqueness: program_reference",
+            lambda: check_composite_key_uniqueness(
+                "program_reference", ["fiscal_year", "department_id", "program_code"]
+            ),
+        ),
+        (
+            "referential integrity: program_concordance -> program_reference",
+            check_concordance_referential_integrity,
+        ),
+    ]
+
+    lines = []
     all_errors = []
-    all_errors += check_schema("program_reference")
-    all_errors += check_schema("program_concordance")
-    all_errors += check_composite_key_uniqueness(
-        "program_reference", ["fiscal_year", "department_id", "program_code"]
-    )
-    all_errors += check_concordance_referential_integrity()
+    lines.append(f"Validation report -- {datetime.now(timezone.utc).isoformat()}")
+    lines.append("=" * 60)
 
+    for name, fn in checks:
+        errors = fn()
+        all_errors += errors
+        status = "PASS" if not errors else f"FAIL ({len(errors)} error(s))"
+        lines.append(f"\n[{status}] {name}")
+        for e in errors:
+            lines.append(f"  - {e}")
+
+    lines.append("\n" + "=" * 60)
     if all_errors:
-        print(f"FAILED: {len(all_errors)} validation error(s)\n")
-        for e in all_errors:
-            print(f"  - {e}")
-        return 1
+        lines.append(f"RESULT: FAILED -- {len(all_errors)} total error(s)")
+    else:
+        lines.append("RESULT: All validation checks passed.")
 
-    print("All validation checks passed.")
-    return 0
+    report = "\n".join(lines)
+    print(report)
+
+    if report_path is not None:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(report + "\n")
+        print(f"\nReport written to {report_path}")
+
+    return 1 if all_errors else 0
 
 
 if __name__ == "__main__":
-    sys.exit(run_all())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=DATA_DIR / "validation_report.txt",
+        help="Path to write the report to (default: data/validation_report.txt). "
+        "Pass --out=- to skip writing a file.",
+    )
+    args = parser.parse_args()
+    out_path = None if str(args.out) == "-" else args.out
+    sys.exit(run_all(out_path))
