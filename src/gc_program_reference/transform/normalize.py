@@ -72,14 +72,21 @@ CENTRAL_AGENCY_RG_TO_PSPC: dict[int, str] = {
 
 
 def _parse_rg_codes(dept_specific_field: str) -> list[int]:
-    """Extract every leading-integer rg code from a Dept-specific field.
+    """Extract the rg code at the start of each entry in a Dept-specific field.
 
-    Handles both the simple case ("001 - Agriculture and Agri-Food
-    (Department of)") and the composite case ("- 033 - Industry (Department
-    of); - 200 - Federal Economic Development Agency for Northern Ontario"),
-    returning one or more rg codes per row.
+    Entries are separated by ";". Each starts with an optional "-", then the
+    rg code, then a separator, which is " - " up to 2025-26 and "," from
+    2026-27:
+      "001 - Agriculture and Agri-Food (Department of)"       (to 2025-26)
+      "001, Department of Agriculture and Agri-Food"          (2026-27 on)
+      "- 033 - Industry (Department of); - 200 - FedNor"      (composite)
+    Only the number leading each entry counts, so digits inside a name
+    can't be mistaken for a code.
     """
-    return [int(m) for m in re.findall(r"(\d+)\s*-", dept_specific_field)]
+    return [
+        int(m)
+        for m in re.findall(r"(?:^|;)\s*-?\s*(\d+)\s*[-,]", dept_specific_field)
+    ]
 
 
 def _resolve_single_rg(rg: int, concordance: pd.DataFrame) -> str:
