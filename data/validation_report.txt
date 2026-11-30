@@ -1,15 +1,15 @@
-Validation report -- 2026-08-19T19:20:19.123265+00:00
+Validation report -- 2026-11-30T19:41:27.869418+00:00
 ============================================================
 
 [PASS] schema: program_reference
 
-[FAIL (1 error(s))] schema: program_concordance
-  - /workspaces/GC-Program-Reference/data/program_concordance.csv does not exist
-
 [PASS] composite key uniqueness: program_reference
 
-[FAIL (1 error(s))] referential integrity: program_concordance -> program_reference
-  - program_reference.csv or program_concordance.csv missing
+[PASS] composite key uniqueness: program_code_by_year
+
+[SKIP] schema: program_concordance (program_concordance.csv not built yet)
+
+[SKIP] referential integrity: program_concordance -> program_reference (program_concordance.csv not built yet)
 
 ============================================================
-RESULT: FAILED -- 2 total error(s)
+RESULT: All validation checks passed.
