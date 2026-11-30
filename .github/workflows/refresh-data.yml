@@ -2,12 +2,18 @@ name: Refresh data
 
 # PSPC republishes the Chart of Accounts PROG codes annually (new fiscal
 # year), and InfoBase updates through the year. Run monthly rather than on
-# a fixed date, since publish timing varies year to year -- a no-op run
-# just skips (see ingest/pull.py's overwrite=False default).
+# a fixed date, since publish timing varies year to year.
+#
+# Rebuilds data/ and commits it straight to the branch the workflow runs
+# on. Validation runs first: if it fails, the job stops and nothing is
+# committed, so a bad refresh can't overwrite good data.
 on:
   schedule:
     - cron: "0 13 1 * *"  # 1st of each month, 13:00 UTC
   workflow_dispatch: {}
+
+permissions:
+  contents: write
 
 jobs:
   refresh:
@@ -24,19 +30,14 @@ jobs:
       - run: python -m gc_program_reference.transform.crosswalk
       - run: python -m gc_program_reference.validate.checks
 
-      # TODO once transform stages are implemented: parse
-      # data/program_concordance.csv for needs_review=True rows added this
-      # run and open/update a single tracking issue listing them, rather
-      # than emailing a diff nobody reads. Keep this as one issue, updated
-      # in place, not one issue per row.
-
-      - name: Open PR with updated data
-        uses: peter-evans/create-pull-request@v6
-        with:
-          commit-message: "chore: scheduled data refresh"
-          title: "Scheduled data refresh"
-          body: |
-            Automated refresh of resources/ and data/. Review any new
-            needs_review=True rows in data/program_concordance.csv before
-            merging -- see docs/methodology.md for the review process.
-          branch: automated/data-refresh
+      - name: Commit refreshed data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data changes this run; nothing to commit."
+            exit 0
+          fi
+          git commit -m "chore: scheduled data refresh"
+          git push
