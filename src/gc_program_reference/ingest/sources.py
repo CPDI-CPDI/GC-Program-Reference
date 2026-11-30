@@ -55,9 +55,12 @@ SOURCES: dict[str, Source] = {
         subdir="coa",
         license_note="Open Government Licence - Canada",
         files=[
-            SourceFile( #404 until published
-                "cp-pc-2627-eng.csv",
-                "https://donnees-data.tpsgc-pwgsc.gc.ca/ba1/cp-pc/cp-pc-2627-eng.csv",
+            # From 2026-27, PSPC publishes one bilingual file with no -eng/-fra
+            # suffix (added to open.canada.ca 2026-11-16). Earlier years are
+            # English-only files ending in -eng. normalize.py accepts both.
+            SourceFile(
+                "cp-pc-2627.csv",
+                "https://donnees-data.tpsgc-pwgsc.gc.ca/ba1/cp-pc/cp-pc-2627.csv",
                 fiscal_year="2026-2027",
             ),
             SourceFile(

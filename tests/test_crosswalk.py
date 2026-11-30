@@ -73,3 +73,45 @@ def test_load_prog_codes_emits_every_core_responsibility_once(tmp_path, monkeypa
     progs = rows[~rows.is_core_responsibility]
     assert sorted(progs.program_code) == ["BAA01", "BAA02", "ISS11"]
     assert set(progs.core_responsibility_code) == {"BAA00", "ISS10"}
+
+
+def _write_coa(path, extra_cols=None):
+    data = {
+        "Dept-specific_Particulier-au-min_eng": ["001 - Agriculture"],
+        "Prog-core-resp-code_Code-prog-resp-essent": ["BWN00"],
+        "Prog-core-resp-name_Nom-prog-resp-essent_eng": ["Markets"],
+        "Prog-inv-code_Code-rep-prog": ["BWN01"],
+        "Prog-inv-name_Nom-rep-prog_eng": ["Trade"],
+    }
+    data.update(extra_cols or {})
+    pd.DataFrame(data).to_csv(path, index=False, encoding="utf-8-sig")
+
+
+def test_bilingual_2627_file_is_found_and_read(tmp_path, monkeypatch):
+    # From 2026-27 PSPC publishes cp-pc-2627.csv (no -eng), with French
+    # columns alongside the English ones.
+    coa = tmp_path / "coa"
+    coa.mkdir()
+    _write_coa(coa / "cp-pc-2627.csv", {"Prog-inv-name_Nom-rep-prog_fra": ["Commerce"]})
+    monkeypatch.setattr(normalize, "RESOURCES_DIR", tmp_path)
+    concordance = pd.DataFrame({"gc_orgID": [2222], "rg": [1], "infobaseID": [1]})
+
+    rows = pd.DataFrame(normalize.load_prog_codes("2026-2027", concordance))
+    assert sorted(rows.program_code) == ["BWN00", "BWN01"]
+    assert set(rows.fiscal_year) == {"2026-2027"}
+
+
+def test_renamed_column_fails_with_clear_message(tmp_path, monkeypatch):
+    coa = tmp_path / "coa"
+    coa.mkdir()
+    df_path = coa / "cp-pc-2627.csv"
+    _write_coa(df_path)
+    pd.read_csv(df_path).rename(
+        columns={"Prog-inv-code_Code-rep-prog": "Program code"}
+    ).to_csv(df_path, index=False)
+    monkeypatch.setattr(normalize, "RESOURCES_DIR", tmp_path)
+
+    import pytest
+
+    with pytest.raises(KeyError, match="Prog-inv-code_Code-rep-prog"):
+        normalize.load_prog_codes("2026-2027", pd.DataFrame())

@@ -52,7 +52,7 @@ python -m gc_program_reference.validate.checks     # run schema + integrity chec
 
 ## Status
 
-Alignment table and year-by-year crosswalk: working, validated, FY2022-23 to FY2025-26. FY2026-27 will be picked up automatically once PSPC publishes its program code file. Cross-year concordance: not started. See [`docs/methodology.md`](docs/methodology.md).
+Alignment table and year-by-year crosswalk: working, validated, FY2022-23 to FY2026-27. From 2026-27 PSPC publishes one bilingual file (`cp-pc-2627.csv`, no `-eng` suffix); the pipeline reads both naming styles. Cross-year concordance: not started. See [`docs/methodology.md`](docs/methodology.md).
 
 ## License
 

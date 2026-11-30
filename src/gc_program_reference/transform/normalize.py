@@ -175,13 +175,55 @@ def resolve_department_id_from_infobase(organization_id: int, concordance: pd.Da
 
 
 def _fy_to_coa_suffix(fiscal_year: str) -> str:
-    """'2025-2026' -> '2526', matching cp-pc-{suffix}-eng.csv naming."""
+    """'2025-2026' -> '2526', matching cp-pc-{suffix}[-eng].csv naming."""
     start, end = fiscal_year.split("-")
     return start[-2:] + end[-2:]
 
 
+COA_COLUMNS = {
+    "dept": "Dept-specific_Particulier-au-min_eng",
+    "cr_code": "Prog-core-resp-code_Code-prog-resp-essent",
+    "cr_name": "Prog-core-resp-name_Nom-prog-resp-essent_eng",
+    "prog_code": "Prog-inv-code_Code-rep-prog",
+    "prog_name": "Prog-inv-name_Nom-rep-prog_eng",
+}
+
+
+def _coa_path(fiscal_year: str) -> Path:
+    """Find the COA program code file for a fiscal year.
+
+    Up to 2025-26 PSPC published English-only cp-pc-{suffix}-eng.csv. From
+    2026-27 it publishes one bilingual cp-pc-{suffix}.csv. Prefer the
+    English file when both exist.
+    """
+    suffix = _fy_to_coa_suffix(fiscal_year)
+    for name in (f"cp-pc-{suffix}-eng.csv", f"cp-pc-{suffix}.csv"):
+        path = RESOURCES_DIR / "coa" / name
+        if path.exists():
+            return path
+    raise FileNotFoundError(f"No COA file for {fiscal_year} in {RESOURCES_DIR / 'coa'}")
+
+
+def _read_coa(csv_path: Path) -> pd.DataFrame:
+    """Read a COA file, tolerating a BOM or Windows-1252 encoding, and fail
+    clearly if PSPC has renamed a column we depend on."""
+    try:
+        df = pd.read_csv(csv_path, encoding="utf-8-sig", dtype=str)
+    except UnicodeDecodeError:
+        df = pd.read_csv(csv_path, encoding="cp1252", dtype=str)
+    df.columns = [c.strip() for c in df.columns]
+    missing = [c for c in COA_COLUMNS.values() if c not in df.columns]
+    if missing:
+        raise KeyError(
+            f"{csv_path.name} is missing expected columns {missing}. "
+            f"Columns found: {list(df.columns)}. Update COA_COLUMNS in "
+            f"normalize.py to match the new layout."
+        )
+    return df
+
+
 def load_prog_codes(fiscal_year: str, concordance: pd.DataFrame) -> list[dict]:
-    """Parse resources/coa/cp-pc-{FY}-eng.csv into program_reference rows
+    """Parse resources/coa/cp-pc-{FY}[-eng].csv into program_reference rows
     (without expenditures/fte -- populated later by the InfoBase join).
 
     Emits two kinds of rows, each once per resolved gc_orgID (usually one;
@@ -193,17 +235,13 @@ def load_prog_codes(fiscal_year: str, concordance: pd.DataFrame) -> list[dict]:
         (is_core_responsibility=False, core_responsibility_code=its CR).
     COA rows with a blank Prog-inv-code contribute only their CR row.
     """
-    suffix = _fy_to_coa_suffix(fiscal_year)
-    csv_path = RESOURCES_DIR / "coa" / f"cp-pc-{suffix}-eng.csv"
-    if not csv_path.exists():
-        raise FileNotFoundError(f"No COA file for {fiscal_year}: {csv_path}")
-
-    df = pd.read_csv(csv_path)
-    dept_col = "Dept-specific_Particulier-au-min_eng"
-    cr_code_col = "Prog-core-resp-code_Code-prog-resp-essent"
-    cr_name_col = "Prog-core-resp-name_Nom-prog-resp-essent_eng"
-    prog_code_col = "Prog-inv-code_Code-rep-prog"
-    prog_name_col = "Prog-inv-name_Nom-rep-prog_eng"
+    csv_path = _coa_path(fiscal_year)
+    df = _read_coa(csv_path)
+    dept_col = COA_COLUMNS["dept"]
+    cr_code_col = COA_COLUMNS["cr_code"]
+    cr_name_col = COA_COLUMNS["cr_name"]
+    prog_code_col = COA_COLUMNS["prog_code"]
+    prog_name_col = COA_COLUMNS["prog_name"]
 
     source_url = None
     retrieved_date = None
@@ -290,11 +328,13 @@ def build_program_reference() -> None:
     concordance = pd.read_csv(RESOURCES_DIR / "gcorgname" / "gc_concordance.csv")
 
     coa_dir = RESOURCES_DIR / "coa"
-    fiscal_years = []
-    for p in sorted(coa_dir.glob("cp-pc-*-eng.csv")):
-        suffix = p.stem.split("-")[2]  # e.g. "2526"
-        fy = f"20{suffix[:2]}-20{suffix[2:]}"
-        fiscal_years.append(fy)
+    # cp-pc-2526-eng.csv and cp-pc-2627.csv both -> suffix at index 2.
+    # French-only files (-fra) are never pulled, but skip them if present.
+    fiscal_years = sorted({
+        f"20{p.stem.split('-')[2][:2]}-20{p.stem.split('-')[2][2:]}"
+        for p in coa_dir.glob("cp-pc-*.csv")
+        if not p.stem.endswith("-fra")
+    })
 
     all_rows: list[dict] = []
     for fy in fiscal_years:
