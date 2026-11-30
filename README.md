@@ -10,7 +10,18 @@ Three separate GC governance regimes all touch "programs," but none of them talk
 - **Government-wide Chart of Accounts (PSPC/Receiver General)** — the 5-character PROG financial code, unique only *within* a department, republished every fiscal year
 - **GC InfoBase (TBS)** — financial + performance data joined by program, for public reporting
 
-This project does **not** try to replace any of these. It builds the thing none of them publish: a reproducible, documented **concordance** showing how a program's identity persists, splits, merges, or is discontinued from one fiscal year to the next — keyed correctly (department + code + fiscal year, never code alone) and versioned with full provenance.
+This project does **not** try to replace any of these. It aligns every program code currently published in the Chart of Accounts to a canonical department, keyed correctly (department + code + fiscal year, never code alone), and documents every place where the sources disagree.
+
+## What's in `data/`
+
+| File | Shape | Use it for |
+|---|---|---|
+| `program_reference.csv` | one row per fiscal year × department × code, with expenditures/FTE where InfoBase has actuals | joining, analysis, anything keyed by year |
+| `program_code_by_year.csv` | one row per department × code, one title column per fiscal year | seeing at a glance which codes exist in which years and where titles changed |
+
+A blank year in `program_code_by_year.csv` means the code wasn't published for that department that year. Where the alignment is genuinely ambiguous (OIC/OPC above all), see [`docs/pain-points.md`](docs/pain-points.md).
+
+**Not built yet:** `program_concordance.csv` — the cross-year mapping of *different* codes that represent the same program (renames to a new code, splits, merges). See [`docs/methodology.md`](docs/methodology.md).
 
 See [`docs/background.md`](docs/background.md) for the full governance context if you're new to this space, and [`docs/methodology.md`](docs/methodology.md) for how the concordance is built.
 
@@ -35,13 +46,13 @@ tests/               unit tests for transform + validation logic
 pip install -e ".[dev]"
 python -m gc_program_reference.ingest.pull        # populate resources/
 python -m gc_program_reference.transform.normalize # build data/program_reference.csv
-python -m gc_program_reference.transform.concordance # build data/program_concordance.csv
+python -m gc_program_reference.transform.crosswalk # build data/program_code_by_year.csv
 python -m gc_program_reference.validate.checks     # run schema + integrity checks
 ```
 
 ## Status
 
-Early stage. See [`docs/methodology.md`](docs/methodology.md) for what's implemented vs. planned, and open issues for the current concordance review queue.
+Alignment table and year-by-year crosswalk: working, validated, FY2022-23 to FY2025-26. FY2026-27 will be picked up automatically once PSPC publishes its program code file. Cross-year concordance: not started. See [`docs/methodology.md`](docs/methodology.md).
 
 ## License
 

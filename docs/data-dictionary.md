@@ -20,6 +20,21 @@ One row per program, per department, per fiscal year.
 | `retrieved_date` | date | When `resources/` was last pulled |
 | `multi_org_split` | boolean | True when the source COA row covered multiple `gc_orgID`s (e.g. an ISED-led-but-distinct agency sharing one `Dept-specific` field). `expenditures`/`fte` are null on these rows rather than split or duplicated — see `docs/methodology.md` |
 
+## `data/program_code_by_year.csv`
+
+One row per `(program_code, department_id)`, one column per fiscal year. Built by `transform/crosswalk.py` from `program_reference.csv`. Lines up the **same code** across years; it does not claim a different code in a later year is the same program (that's `program_concordance.csv`).
+
+| Column | Type | Description |
+|---|---|---|
+| `program_code` | string | PROG code (program or core responsibility) |
+| `department_id` | string | Canonical `gc_orgID` from GCOrgName |
+| `department_name_en` | string | GCOrgName harmonized English name |
+| `is_core_responsibility` | boolean | True for core responsibility codes (incl. Internal Services `ISS00` / ECCC `ISS10`) |
+| `core_responsibility_code` | string, nullable | Parent CR for program rows; null on CR rows |
+| `YYYY-YYYY` (one per fiscal year) | string, nullable | Title published that year. **Blank = code not published for this department that year** |
+| `first_fy`, `last_fy` | string | First and last fiscal year the code appears |
+| `title_changed` | boolean | Code stayed the same but its published title changed at least once |
+
 ## `data/program_concordance.csv`
 
 One row per proposed or confirmed cross-year relationship.

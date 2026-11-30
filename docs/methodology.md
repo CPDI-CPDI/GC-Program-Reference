@@ -25,12 +25,13 @@ Everything else — renames, splits, merges, the PAA/DRF boundary — is written
 
 ## Current status
 
-- [x] Ingest stage for all four sources
-- [ ] Normalize stage (department resolution via GCOrgName)
+- [x] Ingest stage for all sources
+- [x] Normalize stage (department resolution via GCOrgName `rg` / `infobaseID`; every core responsibility and program code emitted)
+- [x] Crosswalk stage (`transform/crosswalk.py` → `data/program_code_by_year.csv`, one column per fiscal year)
+- [x] Validation suite (concordance checks report SKIP until that stage exists)
 - [ ] Concordance candidate generation
 - [ ] Manual override application
-- [ ] Validation suite
-- [ ] Frictionless Data Package export (`data/datapackage.json`)
+- [ ] Frictionless Data Package validation (`data/datapackage.json` is written by hand, not yet validated)
 
 ## Not in scope
 

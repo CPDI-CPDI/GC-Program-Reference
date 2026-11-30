@@ -133,6 +133,8 @@ year that hasn't ended yet. The blended overall match rate (~70%) is an
 artifact of averaging across one incomplete year; the per-year numbers
 are the ones that matter.
 
+**Also:** InfoBase writes a bare `.` for "not available" in some spending cells (25 as of the June 2026 refresh). `normalize.py` treats it as null; left alone, one `.` turns the whole column into text.
+
 ## Summary: what "aligned" means for this dataset, honestly
 
 `program_reference.csv` gives a correct `(fiscal_year, department_id,

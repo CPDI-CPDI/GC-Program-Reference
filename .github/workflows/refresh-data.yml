@@ -21,7 +21,7 @@ jobs:
 
       - run: python -m gc_program_reference.ingest.pull
       - run: python -m gc_program_reference.transform.normalize
-      - run: python -m gc_program_reference.transform.concordance
+      - run: python -m gc_program_reference.transform.crosswalk
       - run: python -m gc_program_reference.validate.checks
 
       # TODO once transform stages are implemented: parse

@@ -58,7 +58,7 @@ def check_schema(table_name: str) -> list[str]:
     for i, record in enumerate(records):
         for err in validator.iter_errors(record):
             path = tuple(err.path)
-            key = (path, err.validator, err.validator_value)
+            key = (path, err.validator, repr(err.validator_value))
             if key not in seen:
                 seen[key] = {"path": path, "message": err.message, "row": i, "count": 0}
             seen[key]["count"] += 1
@@ -114,15 +114,13 @@ def check_concordance_referential_integrity() -> list[str]:
 def run_all(report_path: Path | None = None) -> int:
     """Run every check and print + optionally write a report file.
 
-    Note: program_concordance.csv doesn't exist yet if you haven't built
-    Phase 4 (cross-year concordance) -- those two checks will report
-    'missing' below. That's expected while the project is scoped to
-    program_reference.csv alignment only (see docs/pain-points.md); it's
-    not a real failure of the alignment table itself.
+    Checks on program_concordance.csv are reported as SKIP, not FAIL, while
+    that file doesn't exist -- the cross-year concordance stage isn't built
+    yet, and a permanently red report trains people to ignore it.
     """
+    concordance_built = (DATA_DIR / "program_concordance.csv").exists()
     checks = [
         ("schema: program_reference", lambda: check_schema("program_reference")),
-        ("schema: program_concordance", lambda: check_schema("program_concordance")),
         (
             "composite key uniqueness: program_reference",
             lambda: check_composite_key_uniqueness(
@@ -130,8 +128,18 @@ def run_all(report_path: Path | None = None) -> int:
             ),
         ),
         (
+            "composite key uniqueness: program_code_by_year",
+            lambda: check_composite_key_uniqueness(
+                "program_code_by_year", ["program_code", "department_id"]
+            ),
+        ),
+        (
+            "schema: program_concordance",
+            (lambda: check_schema("program_concordance")) if concordance_built else None,
+        ),
+        (
             "referential integrity: program_concordance -> program_reference",
-            check_concordance_referential_integrity,
+            check_concordance_referential_integrity if concordance_built else None,
         ),
     ]
 
@@ -141,6 +149,9 @@ def run_all(report_path: Path | None = None) -> int:
     lines.append("=" * 60)
 
     for name, fn in checks:
+        if fn is None:
+            lines.append(f"\n[SKIP] {name} (program_concordance.csv not built yet)")
+            continue
         errors = fn()
         all_errors += errors
         status = "PASS" if not errors else f"FAIL ({len(errors)} error(s))"

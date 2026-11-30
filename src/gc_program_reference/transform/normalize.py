@@ -184,13 +184,14 @@ def load_prog_codes(fiscal_year: str, concordance: pd.DataFrame) -> list[dict]:
     """Parse resources/coa/cp-pc-{FY}-eng.csv into program_reference rows
     (without expenditures/fte -- populated later by the InfoBase join).
 
-    One COA row produces one output row per resolved gc_orgID (usually
-    one; see resolve_department_id_from_coa's multi-org case). Rows where
-    Prog-inv-code is blank but Prog-core-resp-code is populated are
-    Internal Services entries (e.g. "ISS20") -- department-wide overhead
-    not broken into individual programs. DEFAULT: included as their own
-    row, is_core_responsibility=False, core_responsibility_code=None.
-    Flag to exclude these instead if that's not the right call.
+    Emits two kinds of rows, each once per resolved gc_orgID (usually one;
+    see resolve_department_id_from_coa's multi-org case):
+      - a core responsibility row for every distinct Prog-core-resp-code
+        (is_core_responsibility=True, core_responsibility_code=None), titled
+        with the CR name. Includes Internal Services (ISS00, ECCC's ISS10).
+      - a program row for every non-blank Prog-inv-code
+        (is_core_responsibility=False, core_responsibility_code=its CR).
+    COA rows with a blank Prog-inv-code contribute only their CR row.
     """
     suffix = _fy_to_coa_suffix(fiscal_year)
     csv_path = RESOURCES_DIR / "coa" / f"cp-pc-{suffix}-eng.csv"
@@ -217,6 +218,24 @@ def load_prog_codes(fiscal_year: str, concordance: pd.DataFrame) -> list[dict]:
 
     rows = []
     skipped_excluded = 0
+    seen_cr: set[tuple[str, str]] = set()  # (gc_org_id, cr_code) already emitted
+
+    def _row(gc_org_id, code, title, is_cr, cr_code, multi):
+        return {
+            "fiscal_year": fiscal_year,
+            "department_id": gc_org_id,
+            "program_code": code,
+            "is_core_responsibility": is_cr,
+            "core_responsibility_code": cr_code,
+            "program_title_en": title,
+            "expenditures": None,
+            "fte": None,
+            "source_dataset": "coa_programs",
+            "source_url": source_url,
+            "retrieved_date": retrieved_date,
+            "multi_org_split": multi,
+        }
+
     for _, row in df.iterrows():
         dept_field = row.get(dept_col)
         if pd.isna(dept_field):
@@ -230,39 +249,28 @@ def load_prog_codes(fiscal_year: str, concordance: pd.DataFrame) -> list[dict]:
 
         multi_org_split = len(gc_org_ids) > 1
 
-        prog_code = row.get(prog_code_col)
-        if pd.notna(prog_code) and str(prog_code).strip():
-            program_code = str(prog_code).strip()
-            program_title = str(row.get(prog_name_col, "")).strip()
-            core_resp_code = (
-                str(row[cr_code_col]).strip() if pd.notna(row.get(cr_code_col)) else None
-            )
-            is_cr = False
-        else:
-            # Internal Services row (see docstring) -- no distinct program
-            # code, use the core-responsibility column's code/name as-is.
-            if pd.isna(row.get(cr_code_col)):
-                continue  # neither program nor CR code present; skip
-            program_code = str(row[cr_code_col]).strip()
-            program_title = str(row.get(cr_name_col, "")).strip()
-            core_resp_code = None
-            is_cr = program_code.endswith("00")
+        cr_raw = row.get(cr_code_col)
+        cr_code = str(cr_raw).strip() if pd.notna(cr_raw) and str(cr_raw).strip() else None
+        prog_raw = row.get(prog_code_col)
+        prog_code = (
+            str(prog_raw).strip() if pd.notna(prog_raw) and str(prog_raw).strip() else None
+        )
 
         for gc_org_id in gc_org_ids:
-            rows.append({
-                "fiscal_year": fiscal_year,
-                "department_id": gc_org_id,
-                "program_code": program_code,
-                "is_core_responsibility": is_cr,
-                "core_responsibility_code": core_resp_code,
-                "program_title_en": program_title,
-                "expenditures": None,
-                "fte": None,
-                "source_dataset": "coa_programs",
-                "source_url": source_url,
-                "retrieved_date": retrieved_date,
-                "multi_org_split": multi_org_split,
-            })
+            # Every core responsibility gets its own row, once per department
+            # per year. The COA repeats the CR on every one of its program
+            # rows, so dedupe here. Anything in the CR column is a CR, even
+            # when it doesn't end in "00" (e.g. ECCC's ISS10).
+            if cr_code and (gc_org_id, cr_code) not in seen_cr:
+                seen_cr.add((gc_org_id, cr_code))
+                cr_title = str(row.get(cr_name_col, "")).strip()
+                rows.append(_row(gc_org_id, cr_code, cr_title, True, None, multi_org_split))
+
+            if prog_code:
+                prog_title = str(row.get(prog_name_col, "")).strip()
+                rows.append(
+                    _row(gc_org_id, prog_code, prog_title, False, cr_code, multi_org_split)
+                )
 
     print(
         f"[{fiscal_year}] parsed {len(rows)} program_reference rows, "
@@ -305,6 +313,11 @@ def build_program_reference() -> None:
     # this replaced used a bare "year" integer column instead -- see git
     # history / docs/pain-points.md if that older format resurfaces).
     ib["fiscal_year"] = ib["fy_ef"]
+    # InfoBase writes a bare "." for "not available" in some spending cells
+    # (25 rows as of the 2026-06-05 refresh). Left as-is, one "." turns the
+    # whole column into text and fails the numeric schema. Treat it as null.
+    for col in ("actual_spending", "actual_ftes"):
+        ib[col] = pd.to_numeric(ib[col].replace(".", None), errors="coerce")
 
     ib_resolved_org = {}
     matched, unresolved, excluded = 0, 0, 0
@@ -351,9 +364,17 @@ def build_program_reference() -> None:
     out_path = DATA_DIR / "program_reference.csv"
     ref_df.to_csv(out_path, index=False)
 
-    match_rate = ref_df["expenditures"].notna().mean() * 100
+    # Core responsibility rows never match: InfoBase reports spending by
+    # program, not by CR. Measure the match rate on program rows only, per
+    # fiscal year, so an in-progress year (no actuals yet) is visible as such
+    # instead of dragging down one blended number.
+    programs = ref_df[~ref_df["is_core_responsibility"].astype(bool)]
     print(f"\nWrote {len(ref_df)} rows to {out_path}")
-    print(f"InfoBase expenditure match rate: {match_rate:.1f}%")
+    print("InfoBase expenditure match rate (program rows, by fiscal year):")
+    for fy, rate in programs.groupby("fiscal_year")["expenditures"].apply(
+        lambda s: s.notna().mean() * 100
+    ).items():
+        print(f"  {fy}: {rate:.1f}%")
 
 
 if __name__ == "__main__":

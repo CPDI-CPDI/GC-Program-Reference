@@ -28,6 +28,11 @@
       "schema": "../src/gc_program_reference/schema/program_concordance.schema.json"
     },
     {
+      "name": "program_code_by_year",
+      "path": "program_code_by_year.csv",
+      "primaryKey": ["program_code", "department_id"]
+    },
+    {
       "name": "program_org_link",
       "path": "program_org_link.csv"
     },
